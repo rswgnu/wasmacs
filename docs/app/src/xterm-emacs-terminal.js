@@ -93,6 +93,9 @@ export function createXtermEmacsTerminal(container, options = {}) {
   let dataHandler = null;
   const captureEmacsKey = (event) => {
     const bytes = terminalKeyEventToBytes(event);
+    if (bytes && SPECIAL_KEY_SEQUENCES[event?.key]) {
+      options.onSpecialKey?.(event, bytes);
+    }
     if (!bytes || !dataHandler) return true;
     event.preventDefault();
     event.stopPropagation();
