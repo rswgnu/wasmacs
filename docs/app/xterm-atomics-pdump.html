@@ -869,6 +869,32 @@ wasifsInput.addEventListener("change", () => {
   wasifsInput.value = "";
 });
 
+// ?demo=hyperbole: zero-download Hyperbole demo.  Fetch the demo
+// filesystem image from this same origin, install it, load its init,
+// and start Emacs at once -- no download or import step for visitors.
+if (pageParams.get("demo") === "hyperbole") {
+  const initForm = '(load "~/.emacs.d/init.el")';
+  if (!debugBootOptions.extraEvals.includes(initForm)) {
+    debugBootOptions.extraEvals.push(initForm);
+  }
+  (async () => {
+    try {
+      statusEl.textContent = "loading Hyperbole demo image…";
+      const resp = await fetch("demo/hyperbole-demo.wasifs");
+      if (!resp.ok) throw new Error("demo image fetch failed: " + resp.status);
+      pendingWasifsBytes = new Uint8Array(await resp.arrayBuffer());
+      await saveWasifsToIDB(pendingWasifsBytes);
+      importStatus.textContent = "Hyperbole demo image loaded — starting…";
+      addLog("info", `demo: hyperbole-demo.wasifs ${pendingWasifsBytes.length} bytes -> IndexedDB`);
+      refreshExportBtn();
+      startSession();
+    } catch (e) {
+      statusEl.textContent = "demo load failed: " + e.message;
+      statusEl.className = "error";
+    }
+  })();
+}
+
 // ?embed=1: this page is the editor inside another page (an iframe of the
 // same origin): no header, start at once.  The embedding page
 //   - passes --eval forms with extra-eval parameters, or, with
