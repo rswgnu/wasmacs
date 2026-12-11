@@ -918,6 +918,7 @@ if (pageParams.get("demo") === "hyperbole") {
         catch (e) { addLog("info", "demo fullscreen failed: " + e.message); }
       }
       overlay.hidden = true;
+      overlay.style.display = "none";
       startSession();
     } catch (e) {
       demoStarted = false;
