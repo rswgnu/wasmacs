@@ -54,8 +54,8 @@
       #demo-start .card { max-width: 560px; padding: 32px; text-align: center; }
       #demo-start h1 { font-size: 28px; margin: 0 0 12px; }
       #demo-start p { font-size: 16px; line-height: 1.5; color: #c9d4df; }
-      #demo-start-btn { font-size: 20px; font-weight: 700; padding: 16px 32px; border: 0; border-radius: 10px; background: #2f7fe0; color: #ffffff; cursor: pointer; margin: 18px 0 10px; }
-      #demo-start-btn:disabled { background: #4a5a68; cursor: wait; }
+      #demo-start-btn, #demo-demo-btn { font-size: 20px; font-weight: 700; padding: 16px 32px; border: 0; border-radius: 10px; background: #2f7fe0; color: #ffffff; cursor: pointer; margin: 18px 0 10px; }
+      #demo-start-btn:disabled, #demo-demo-btn:disabled { background: #4a5a68; cursor: wait; }
       #demo-windowed-btn { background: none; border: 0; color: #9fc3ee; font-size: 15px; text-decoration: underline; cursor: pointer; }
       #demo-resume { position: fixed; right: 14px; bottom: 14px; z-index: 40; font-size: 15px; font-weight: 600; padding: 10px 18px; border: 0; border-radius: 8px; background: #2f7fe0; color: #ffffff; cursor: pointer; display: none; }
     </style>
@@ -891,7 +891,8 @@ if (pageParams.get("demo") === "hyperbole") {
   }
   const overlay = document.querySelector("#demo-start");
   const startDemoBtn = document.querySelector("#demo-start-btn");
-  const windowedBtn = document.querySelector("#demo-windowed-btn");
+  const demoBtn = document.querySelector("#demo-demo-btn");
+  const fullscreenBox = document.querySelector("#demo-fullscreen");
   const resumeBtn = document.querySelector("#demo-resume");
   overlay.hidden = false;
   let demoStarted = false;
@@ -907,10 +908,13 @@ if (pageParams.get("demo") === "hyperbole") {
       ]);
     }
   }
-  async function beginDemo(withCapture) {
+  async function beginDemo(choice) {
     if (demoStarted) return;
     demoStarted = true;
+    const withCapture = fullscreenBox.checked;
+    debugBootOptions.extraEvals.push(`(h155-start-choice '${choice})`);
     startDemoBtn.disabled = true;
+    demoBtn.disabled = true;
     startDemoBtn.textContent = "Starting Emacs…";
     try {
       if (withCapture) {
@@ -923,12 +927,13 @@ if (pageParams.get("demo") === "hyperbole") {
     } catch (e) {
       demoStarted = false;
       startDemoBtn.disabled = false;
-      startDemoBtn.textContent = "Start failed — try again";
+      demoBtn.disabled = false;
+      startDemoBtn.textContent = "Start Tutorial";
       addLog("error", "demo start failed: " + e.message);
     }
   }
-  startDemoBtn.addEventListener("click", () => beginDemo(true));
-  windowedBtn.addEventListener("click", () => beginDemo(false));
+  startDemoBtn.addEventListener("click", () => beginDemo("tutorial"));
+  demoBtn.addEventListener("click", () => beginDemo("demo"));
   resumeBtn.addEventListener("click", async () => {
     try { await enterCapture(); } catch (e) { /* stay windowed */ }
   });
@@ -944,7 +949,8 @@ if (pageParams.get("demo") === "hyperbole") {
       addLog("info", `demo: hyperbole-demo.wasifs ${pendingWasifsBytes.length} bytes -> IndexedDB`);
       refreshExportBtn();
       startDemoBtn.disabled = false;
-      startDemoBtn.textContent = "Start demo";
+      demoBtn.disabled = false;
+      startDemoBtn.textContent = "Start Tutorial";
     } catch (e) {
       startDemoBtn.textContent = "Demo load failed: " + e.message;
     }
@@ -994,10 +1000,12 @@ if (pageParams.get("embed") === "1" && pageParams.get("options") === "parent" &&
       <div class="card">
         <h1>Hyperbole in your browser</h1>
         <p>GNU Emacs with Hyperbole, running entirely in this tab — nothing to install.
-           The demo starts fullscreen so Emacs keys like C-n and C-t reach Emacs
-           instead of the browser. Hold Esc to leave fullscreen.</p>
-        <button id="demo-start-btn" disabled>Loading demo…</button><br>
-        <button id="demo-windowed-btn">Start without fullscreen</button>
+           Choose the guided <strong>Tutorial</strong> or Hyperbole's built-in
+           <strong>Demo</strong>. Either starts fullscreen so Emacs keys like C-n
+           and C-t reach Emacs instead of the browser. Hold Esc to leave fullscreen.</p>
+        <button id="demo-start-btn" disabled>Loading demo…</button>
+        <button id="demo-demo-btn" disabled>Start Demo</button><br>
+        <label style="font-size:15px;color:#c9d4df;"><input type="checkbox" id="demo-fullscreen" checked> Fullscreen (capture keys)</label>
       </div>
     </div>
     <button id="demo-resume">Resume fullscreen (capture keys)</button>
