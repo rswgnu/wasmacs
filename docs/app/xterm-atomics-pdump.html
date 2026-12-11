@@ -897,18 +897,33 @@ if (pageParams.get("demo") === "hyperbole") {
   async function enterCapture() {
     await document.documentElement.requestFullscreen();
     if (navigator.keyboard && navigator.keyboard.lock) {
-      await navigator.keyboard.lock();
+      // Do not await lock() without a bound: it can stay pending if
+      // fullscreen has not fully engaged yet, which would stall the
+      // demo start.  Race it against a short timeout and proceed.
+      await Promise.race([
+        navigator.keyboard.lock(),
+        new Promise((resolve) => setTimeout(resolve, 800)),
+      ]);
     }
   }
   async function beginDemo(withCapture) {
     if (demoStarted) return;
     demoStarted = true;
-    if (withCapture) {
-      try { await enterCapture(); }
-      catch (e) { addLog("info", "demo fullscreen failed: " + e.message); }
+    startDemoBtn.disabled = true;
+    startDemoBtn.textContent = "Starting Emacs…";
+    try {
+      if (withCapture) {
+        try { await enterCapture(); }
+        catch (e) { addLog("info", "demo fullscreen failed: " + e.message); }
+      }
+      overlay.hidden = true;
+      startSession();
+    } catch (e) {
+      demoStarted = false;
+      startDemoBtn.disabled = false;
+      startDemoBtn.textContent = "Start failed — try again";
+      addLog("error", "demo start failed: " + e.message);
     }
-    overlay.hidden = true;
-    startSession();
   }
   startDemoBtn.addEventListener("click", () => beginDemo(true));
   windowedBtn.addEventListener("click", () => beginDemo(false));
