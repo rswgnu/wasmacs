@@ -83,7 +83,7 @@
     </div>
 
     <script type="module">
-import { createXtermEmacsTerminal, xtermDataToBytes } from "./src/xterm-emacs-terminal.js";
+import { createXtermEmacsTerminal, xtermDataToBytes } from "./src/xterm-emacs-terminal.js?v=20261211b";
 
 // ── DOM refs ────────────────────────────────────────────────────
 const statusEl  = document.querySelector("#status");
@@ -571,9 +571,6 @@ function initTerminal() {
     onResize(size) {
       scheduleTerminalSizePublish(size);
       addLog("info", `resize: ${size.cols}x${size.rows}`);
-    },
-    onSpecialKey(event, bytes) {
-      addLog("info", `key ${event.key} alt=${event.altKey} ctrl=${event.ctrlKey} shift=${event.shiftKey} meta=${event.metaKey} -> ${bytes.map((b) => b.toString(16)).join(" ")}`);
     },
     // Emacs Lisp speaks to the page that embeds this editor (OSC 7777).
     onHostMessage(text) {
