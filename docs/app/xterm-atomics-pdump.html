@@ -892,7 +892,6 @@ if (pageParams.get("demo") === "hyperbole") {
   const overlay = document.querySelector("#demo-start");
   const startDemoBtn = document.querySelector("#demo-start-btn");
   const demoBtn = document.querySelector("#demo-demo-btn");
-  const fullscreenBox = document.querySelector("#demo-fullscreen");
   const resumeBtn = document.querySelector("#demo-resume");
   overlay.hidden = false;
   let demoStarted = false;
@@ -911,16 +910,13 @@ if (pageParams.get("demo") === "hyperbole") {
   async function beginDemo(choice) {
     if (demoStarted) return;
     demoStarted = true;
-    const withCapture = fullscreenBox.checked;
     debugBootOptions.extraEvals.push(`(h155-start-choice '${choice})`);
     startDemoBtn.disabled = true;
     demoBtn.disabled = true;
     startDemoBtn.textContent = "Starting Emacs…";
     try {
-      if (withCapture) {
-        try { await enterCapture(); }
-        catch (e) { addLog("info", "demo fullscreen failed: " + e.message); }
-      }
+      try { await enterCapture(); }
+      catch (e) { addLog("info", "demo fullscreen failed: " + e.message); }
       overlay.hidden = true;
       overlay.style.display = "none";
       startSession();
@@ -1004,8 +1000,7 @@ if (pageParams.get("embed") === "1" && pageParams.get("options") === "parent" &&
            <strong>Demo</strong>. Either starts fullscreen so Emacs keys like C-n
            and C-t reach Emacs instead of the browser. Hold Esc to leave fullscreen.</p>
         <button id="demo-start-btn" disabled>Loading demo…</button>
-        <button id="demo-demo-btn" disabled>Start Demo</button><br>
-        <label style="font-size:15px;color:#c9d4df;"><input type="checkbox" id="demo-fullscreen" checked> Fullscreen (capture keys)</label>
+        <button id="demo-demo-btn" disabled>Start Demo</button>
       </div>
     </div>
     <button id="demo-resume">Resume fullscreen (capture keys)</button>
