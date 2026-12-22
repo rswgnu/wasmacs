@@ -884,7 +884,9 @@ wasifsInput.addEventListener("change", () => {
 // Start button: that click is the user gesture fullscreen requires,
 // and fullscreen + Keyboard Lock is what lets Chromium-reserved
 // chords (C-n, C-t, C-w) reach Emacs.
-if (pageParams.get("demo") === "hyperbole") {
+const demoName = pageParams.get("demo");
+if (demoName && /^[a-z0-9-]+$/.test(demoName)) {
+  const isHyperbole = demoName === "hyperbole";
   const initForm = '(load "~/.emacs.d/init.el")';
   if (!debugBootOptions.extraEvals.includes(initForm)) {
     debugBootOptions.extraEvals.push(initForm);
@@ -910,7 +912,7 @@ if (pageParams.get("demo") === "hyperbole") {
   async function beginDemo(choice) {
     if (demoStarted) return;
     demoStarted = true;
-    debugBootOptions.extraEvals.push(`(h155-start-choice '${choice})`);
+    if (isHyperbole) debugBootOptions.extraEvals.push(`(h155-start-choice '${choice})`);
     startDemoBtn.disabled = true;
     demoBtn.disabled = true;
     startDemoBtn.textContent = "Starting Emacs…";
@@ -938,15 +940,23 @@ if (pageParams.get("demo") === "hyperbole") {
   });
   (async () => {
     try {
-      const resp = await fetch("demo/hyperbole-demo.wasifs?v=20261212a");
+      const v = pageParams.get("v") || "20261212a";
+      const resp = await fetch(`demo/${demoName}-demo.wasifs?v=${encodeURIComponent(v)}`);
       if (!resp.ok) throw new Error("demo image fetch failed: " + resp.status);
       pendingWasifsBytes = new Uint8Array(await resp.arrayBuffer());
       await saveWasifsToIDB(pendingWasifsBytes);
-      addLog("info", `demo: hyperbole-demo.wasifs ${pendingWasifsBytes.length} bytes -> IndexedDB`);
+      addLog("info", `demo: ${demoName}-demo.wasifs ${pendingWasifsBytes.length} bytes -> IndexedDB`);
       refreshExportBtn();
       startDemoBtn.disabled = false;
       demoBtn.disabled = false;
-      startDemoBtn.textContent = "Start Tutorial";
+      startDemoBtn.textContent = isHyperbole ? "Start Tutorial" : "Start " + demoName;
+      if (!isHyperbole) {
+        demoBtn.style.display = "none";
+        const h = overlay.querySelector("h1");
+        if (h) h.textContent = demoName + " live test";
+        const para = overlay.querySelector("p");
+        if (para) para.textContent = "GNU Emacs with Hyperbole and the current " + demoName + " code, running entirely in this tab. Starts fullscreen so Emacs keys reach Emacs instead of the browser. Hold Esc to leave fullscreen.";
+      }
     } catch (e) {
       startDemoBtn.textContent = "Demo load failed: " + e.message;
     }
