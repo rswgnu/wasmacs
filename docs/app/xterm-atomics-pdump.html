@@ -188,6 +188,14 @@ const keysBtn   = document.querySelector("#keys-btn");
 // #208: the button toggles; highlighted while fullscreen.
 let pseudoFull = false;
 let pendingRestart = false;
+// Surface any loader error in the log panel (#208).
+window.addEventListener("error", (e) => {
+  const d = document.createElement("div");
+  d.className = "err";
+  d.textContent = "loader error: " + (e.message || e.type);
+  debugPanel.appendChild(d);
+  debugPanel.classList.add("visible");
+});
 if (!(document.documentElement.requestFullscreen ||
       document.documentElement.webkitRequestFullscreen)) {
   // iPhone Safari etc.: no fullscreen button; always show
@@ -195,6 +203,14 @@ if (!(document.documentElement.requestFullscreen ||
   keysBtn.style.display = "none";
   pseudoFull = true;
   document.body.classList.add("pseudo-full");
+}
+// Fullscreen card shows on load wherever fullscreen
+// exists (#208 design C); demo block wires its buttons.
+{
+  const card = document.querySelector("#fs-card");
+  if (card && (document.documentElement.requestFullscreen ||
+               document.documentElement.webkitRequestFullscreen) &&
+      !document.fullscreenElement) card.hidden = false;
 }
 function syncFullscreenBtn() {
   const fs = !!document.fullscreenElement ||
