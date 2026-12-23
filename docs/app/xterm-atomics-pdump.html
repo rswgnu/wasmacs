@@ -37,6 +37,7 @@
         font-family: ui-monospace, Menlo, monospace; padding: 8px 10px; }
       .btn-mod { background: #33261a; border: 1px solid #7a5a33;
         font-weight: 700; padding: 8px 12px; }
+      .header .btn:disabled { opacity: 0.35; cursor: default; }
       .btn-mod.locked { background: #00d3d0;
         color: #000; border-color: #00d3d0; }
       #keys-btn.active { background: #00838f; color: #fff;
@@ -186,6 +187,16 @@ function syncFullscreenBtn() {
   keysBtn.textContent = fs ? "⛶ Exit Fullscreen" : "⛶ Fullscreen";
 }
 document.addEventListener("fullscreenchange", syncFullscreenBtn);
+// Header buttons live only while Emacs runs (#208): after a
+// quit (and before first Start) all are disabled except Start
+// and Fullscreen, which must stay toggleable.
+function setHeaderEnabled(running) {
+  document.querySelectorAll(".header .btn").forEach(b => {
+    if (b !== startBtn && b !== keysBtn) b.disabled = !running;
+  });
+  if (!running) { lockedMods.clear(); syncModBtns(); }
+}
+/* initial state set after lockedMods */
 document.addEventListener("webkitfullscreenchange", syncFullscreenBtn);
 keysBtn.addEventListener("click", async () => {
   const el = document.documentElement;
@@ -642,6 +653,7 @@ function flushInputToEmacs() {
 // lock on a single press (highlighted) so several can combine,
 // then release once the next key completes the command.
 const lockedMods = new Set();
+setHeaderEnabled(false);
 function syncModBtns() {
   document.querySelectorAll(".btn-mod").forEach((b) => {
     const on = lockedMods.has(b.dataset.mod);
@@ -992,9 +1004,15 @@ function startSystem(pdmpBytes) {
       } else {
         addLog("info", "session ended (quit)");
         setStatus("ended — Start to restart");
+        if (document.fullscreenElement ||
+            document.webkitFullscreenElement) {
+          (document.exitFullscreen ||
+           document.webkitExitFullscreen).call(document);
+        }
       }
       emacsWorker = null;
       startBtn.disabled = false;
+      setHeaderEnabled(false);
       inputSAB = null;
       terminalSizeSAB = null;
       emacsInteractive = false;
@@ -1037,6 +1055,7 @@ async function startSession() {
   if (emacsWorker) return;
 
   startBtn.disabled = true;
+  setHeaderEnabled(true);
   debugPanel.classList.remove("visible");
 
   if (initProgram !== "emacs") {
