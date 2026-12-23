@@ -41,6 +41,16 @@
         color: #000; border-color: #00d3d0; }
       #keys-btn.active { background: #00838f; color: #fff;
         border: 2px solid #00e5ff; font-weight: 700; }
+      /* iPhone Safari has no element fullscreen: pseudo mode
+         pins the shell over the page and compacts the header. */
+      body.pseudo-full .shell { position: fixed; inset: 0;
+        height: 100dvh; z-index: 60; background: #1a1a1a; }
+      body.pseudo-full .header h1,
+      body.pseudo-full #status,
+      body.pseudo-full #sab-status,
+      body.pseudo-full #pdmp-status,
+      body.pseudo-full #bin-info,
+      body.pseudo-full #licences { display: none; }
       .header .sep { width: 1px; align-self: stretch; background: #4a4f5a; }
       @media (max-width: 700px) {
         .btn { min-height: 44px; }
@@ -160,25 +170,42 @@ const keysBtn   = document.querySelector("#keys-btn");
 // Capture browser-reserved chords (C-n, C-t, C-w, ...) for Emacs:
 // Keyboard Lock API delivers them to the page while fullscreen.
 // #208: the button toggles; highlighted while fullscreen.
+let pseudoFull = false;
 function syncFullscreenBtn() {
-  const fs = !!document.fullscreenElement;
+  const fs = !!document.fullscreenElement ||
+             !!document.webkitFullscreenElement || pseudoFull;
   keysBtn.classList.toggle("active", fs);
   keysBtn.textContent = fs ? "⛶ Exit Fullscreen" : "⛶ Fullscreen";
 }
 document.addEventListener("fullscreenchange", syncFullscreenBtn);
+document.addEventListener("webkitfullscreenchange", syncFullscreenBtn);
 keysBtn.addEventListener("click", async () => {
+  const el = document.documentElement;
+  const canFs = !!(el.requestFullscreen || el.webkitRequestFullscreen);
   try {
-    if (document.fullscreenElement) {
-      await document.exitFullscreen();
+    if (document.fullscreenElement || document.webkitFullscreenElement) {
+      await (document.exitFullscreen || document.webkitExitFullscreen)
+        .call(document);
       statusEl.textContent = "exited fullscreen";
-    } else {
-      await document.documentElement.requestFullscreen();
+    } else if (pseudoFull) {
+      pseudoFull = false;
+      document.body.classList.remove("pseudo-full");
+      statusEl.textContent = "exited fullscreen";
+    } else if (canFs) {
+      await (el.requestFullscreen || el.webkitRequestFullscreen).call(el);
       if (navigator.keyboard?.lock) {
         await navigator.keyboard.lock();
         statusEl.textContent = "fullscreen: keys captured for Emacs (hold Esc to exit)";
       } else {
         statusEl.textContent = "fullscreen (keyboard lock unsupported in this browser)";
       }
+    } else {
+      // iPhone Safari: no element fullscreen exists.  Pin the
+      // shell over the page instead; highlight still toggles.
+      pseudoFull = true;
+      document.body.classList.add("pseudo-full");
+      statusEl.textContent = "fullscreen (iOS pseudo-fullscreen)";
+      window.scrollTo(0, 0);
     }
   } catch (e) {
     statusEl.textContent = "fullscreen/keyboard lock failed: " + e.message + " (try pressing F11 first, then this button)";
