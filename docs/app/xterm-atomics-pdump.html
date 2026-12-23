@@ -118,7 +118,7 @@
     </div>
 
     <script type="module">
-import { createXtermEmacsTerminal, xtermDataToBytes } from "./src/xterm-emacs-terminal.js?v=208aj";
+import { createXtermEmacsTerminal, xtermDataToBytes } from "./src/xterm-emacs-terminal.js?v=208ak";
 
 // ── DOM refs ────────────────────────────────────────────────────
 const statusEl  = document.querySelector("#status");
@@ -995,6 +995,23 @@ if (demoName && /^[a-z0-9-]+$/.test(demoName)) {
   const startDemoBtn = document.querySelector("#demo-start-btn");
   const demoBtn = document.querySelector("#demo-demo-btn");
   const resumeBtn = document.querySelector("#demo-resume");
+  // Configure the splash for this demo BEFORE showing
+  // it (#208): never flash the two-button Hyperbole
+  // Tutorial/Demo splash on single-button demos.  The
+  // fetch below only enables the button.
+  if (!isHyperbole) {
+    demoBtn.style.display = "none";
+    const h = overlay.querySelector("h1");
+    const para = overlay.querySelector("p");
+    if (demoName === "base") {
+      if (h) h.textContent = "Emacs + Hyperbole in your browser";
+      if (para) para.textContent = "GNU Emacs with Hyperbole, running entirely in this tab. Mouse-2 is the Action Key, Mouse-3 the Assist Key. Starts fullscreen so Emacs keys reach Emacs instead of the browser. Hold Esc to leave fullscreen.";
+    } else {
+      if (h) h.textContent = demoName + " live test";
+      if (para) para.textContent = "GNU Emacs with Hyperbole and the current " + demoName + " code, running entirely in this tab. Starts fullscreen so Emacs keys reach Emacs instead of the browser. Hold Esc to leave fullscreen.";
+    }
+    startDemoBtn.textContent = "Loading…";
+  }
   overlay.hidden = false;
   let demoStarted = false;
   async function enterCapture() {
@@ -1040,7 +1057,7 @@ if (demoName && /^[a-z0-9-]+$/.test(demoName)) {
   });
   (async () => {
     try {
-      const v = pageParams.get("v") || "208aj";
+      const v = pageParams.get("v") || "208ak";
       const resp = await fetch(`demo/${demoName}-demo.wasifs?v=${encodeURIComponent(v)}`, { cache: "no-cache" });
       if (!resp.ok) throw new Error("demo image fetch failed: " + resp.status);
       pendingWasifsBytes = new Uint8Array(await resp.arrayBuffer());
@@ -1051,18 +1068,6 @@ if (demoName && /^[a-z0-9-]+$/.test(demoName)) {
       demoBtn.disabled = false;
       startDemoBtn.textContent = isHyperbole ? "Start Tutorial"
         : demoName === "base" ? "Start Emacs" : "Start " + demoName;
-      if (!isHyperbole) {
-        demoBtn.style.display = "none";
-        const h = overlay.querySelector("h1");
-        const para = overlay.querySelector("p");
-        if (demoName === "base") {
-          if (h) h.textContent = "Emacs + Hyperbole in your browser";
-          if (para) para.textContent = "GNU Emacs with Hyperbole, running entirely in this tab. Mouse-2 is the Action Key, Mouse-3 the Assist Key. Starts fullscreen so Emacs keys reach Emacs instead of the browser. Hold Esc to leave fullscreen.";
-        } else {
-          if (h) h.textContent = demoName + " live test";
-          if (para) para.textContent = "GNU Emacs with Hyperbole and the current " + demoName + " code, running entirely in this tab. Starts fullscreen so Emacs keys reach Emacs instead of the browser. Hold Esc to leave fullscreen.";
-        }
-      }
     } catch (e) {
       startDemoBtn.textContent = "Demo load failed: " + e.message;
     }
