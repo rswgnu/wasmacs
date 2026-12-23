@@ -40,8 +40,26 @@
       .header .btn:disabled { opacity: 0.35; cursor: default; }
       .btn-mod.locked { background: #00d3d0;
         color: #000; border-color: #00d3d0; }
-      #keys-btn.active { background: #00838f; color: #fff;
-        border: 2px solid #00e5ff; font-weight: 700; }
+      #keys-btn.active { background: #00838f !important; color: #fff;
+        font-weight: 700; }
+      /* Tutorial/Demo segmented switch (#208 design A) */
+      #choice-seg { display: none; border: 1px solid #546e7a;
+        border-radius: 8px; overflow: hidden; }
+      #choice-seg button { background: #263238; color: #cfd8dc;
+        border: 0; padding: 8px 18px; font-size: 14px; cursor: pointer; }
+      #choice-seg button.on { background: #00838f; color: #fff;
+        font-weight: 700; }
+      /* Fullscreen prompt card (#208 design C) */
+      #fs-card { position: fixed; z-index: 55; left: 50%; top: 84px;
+        transform: translateX(-50%); max-width: min(640px, 92vw);
+        background: #fff8e1; color: #4e342e; border: 2px solid #ffb300;
+        border-radius: 10px; padding: 16px 20px;
+        font-family: system-ui, sans-serif; font-size: 16px;
+        line-height: 1.5; box-shadow: 0 8px 30px rgba(0,0,0,.5); }
+      #fs-card[hidden] { display: none; }
+      #fs-card .row { display: flex; gap: 10px; margin-top: 14px;
+        flex-wrap: wrap; }
+      #fs-card .btn { font-size: 14px; }
       /* iPhone Safari has no element fullscreen: pseudo mode
          pins the shell over the page and compacts the header. */
       body.pseudo-full .shell { position: fixed; inset: 0;
@@ -111,8 +129,9 @@
         <span id="pdmp-status"></span>
         <button id="start-btn" class="btn btn-start" type="button">▶ Start</button>
         <button id="quit-btn" class="btn" style="background:#37474f" type="button">Quit</button>
-        <button id="keys-btn" class="btn" style="background:#455a64" type="button">⛶ Fullscreen</button>
+        <button id="keys-btn" class="btn" style="background:#37474f" type="button">⛶ Fullscreen</button>
         <button id="log-btn" class="btn" style="background:#37474f" type="button">Log ▾</button>
+        <span id="choice-seg"><button id="seg-tutorial" type="button">Tutorial</button><button id="seg-demo" type="button">Demo</button></span>
         <span class="sep"></span>
         <button class="btn btn-cmd" data-send="27,120" type="button">M-x</button>
         <button class="btn btn-cmd" data-send="7" type="button">C-g</button>
@@ -168,6 +187,7 @@ const keysBtn   = document.querySelector("#keys-btn");
 // Keyboard Lock API delivers them to the page while fullscreen.
 // #208: the button toggles; highlighted while fullscreen.
 let pseudoFull = false;
+let pendingRestart = false;
 if (!(document.documentElement.requestFullscreen ||
       document.documentElement.webkitRequestFullscreen)) {
   // iPhone Safari etc.: no fullscreen button; always show
@@ -1001,8 +1021,8 @@ function startSystem(pdmpBytes) {
       } else {
         addLog("info", "session ended (quit)");
         setStatus("ended — Start to restart");
-        if (document.fullscreenElement ||
-            document.webkitFullscreenElement) {
+        if (!pendingRestart && (document.fullscreenElement ||
+            document.webkitFullscreenElement)) {
           (document.exitFullscreen ||
            document.webkitExitFullscreen).call(document);
         }
@@ -1010,6 +1030,7 @@ function startSystem(pdmpBytes) {
       emacsWorker = null;
       startBtn.disabled = false;
       setHeaderEnabled(false);
+      if (pendingRestart) { pendingRestart = false; startSession(); }
       inputSAB = null;
       terminalSizeSAB = null;
       emacsInteractive = false;
@@ -1124,69 +1145,44 @@ if (demoName && /^[a-z0-9-]+$/.test(demoName)) {
   if (!debugBootOptions.extraEvals.includes(initForm)) {
     debugBootOptions.extraEvals.push(initForm);
   }
-  const overlay = document.querySelector("#demo-start");
-  const startDemoBtn = document.querySelector("#demo-start-btn");
-  const demoBtn = document.querySelector("#demo-demo-btn");
-  const resumeBtn = document.querySelector("#demo-resume");
-  // Configure the splash for this demo BEFORE showing
-  // it (#208): never flash the two-button Hyperbole
-  // Tutorial/Demo splash on single-button demos.  The
-  // fetch below only enables the button.
-  if (!isHyperbole) {
-    demoBtn.style.display = "none";
-    const h = overlay.querySelector("h1");
-    const para = overlay.querySelector("p");
-    if (demoName === "base") {
-      if (h) h.textContent = "Emacs + Hyperbole in your browser";
-      if (para) para.textContent = "GNU Emacs with Hyperbole, running entirely in this tab. Mouse-2 is the Action Key, Mouse-3 the Assist Key. Starts fullscreen so Emacs keys reach Emacs instead of the browser. Hold Esc to leave fullscreen.";
-    } else {
-      if (h) h.textContent = demoName + " live test";
-      if (para) para.textContent = "GNU Emacs with Hyperbole and the current " + demoName + " code, running entirely in this tab. Starts fullscreen so Emacs keys reach Emacs instead of the browser. Hold Esc to leave fullscreen.";
-    }
-    startDemoBtn.textContent = "Loading…";
+  // Auto-start (#208): no splash.  The Fullscreen card
+  // (design C) explains the one click fullscreen needs;
+  // Hyperbole gets a Tutorial/Demo segmented switch in
+  // the header (design A), switching restarts Emacs.
+  let choice = pageParams.get("choice") === "demo" ? "demo" : "tutorial";
+  let choiceFormIdx = -1;
+  function applyChoice() {
+    const form = `(h155-start-choice '${choice})`;
+    if (choiceFormIdx >= 0) debugBootOptions.extraEvals[choiceFormIdx] = form;
+    else choiceFormIdx = debugBootOptions.extraEvals.push(form) - 1;
+    document.querySelector("#seg-tutorial").classList.toggle("on", choice === "tutorial");
+    document.querySelector("#seg-demo").classList.toggle("on", choice === "demo");
   }
-  overlay.hidden = false;
-  let demoStarted = false;
-  async function enterCapture() {
-    await document.documentElement.requestFullscreen();
-    if (navigator.keyboard && navigator.keyboard.lock) {
-      // Do not await lock() without a bound: it can stay pending if
-      // fullscreen has not fully engaged yet, which would stall the
-      // demo start.  Race it against a short timeout and proceed.
-      await Promise.race([
-        navigator.keyboard.lock(),
-        new Promise((resolve) => setTimeout(resolve, 800)),
-      ]);
+  if (isHyperbole) {
+    document.querySelector("#choice-seg").style.display = "inline-flex";
+    applyChoice();
+    for (const c of ["tutorial", "demo"]) {
+      document.querySelector("#seg-" + c).addEventListener("click", () => {
+        if (c === choice) return;
+        choice = c; applyChoice();
+        if (emacsWorker) { pendingRestart = true; sendInputToEmacs([24, 3]); }
+        else startSession();
+      });
     }
   }
-  async function beginDemo(choice) {
-    if (demoStarted) return;
-    demoStarted = true;
-    if (isHyperbole) debugBootOptions.extraEvals.push(`(h155-start-choice '${choice})`);
-    startDemoBtn.disabled = true;
-    demoBtn.disabled = true;
-    startDemoBtn.textContent = "Starting Emacs…";
-    try {
-      try { await enterCapture(); }
-      catch (e) { addLog("info", "demo fullscreen failed: " + e.message); }
-      overlay.hidden = true;
-      overlay.style.display = "none";
-      startSession();
-    } catch (e) {
-      demoStarted = false;
-      startDemoBtn.disabled = false;
-      demoBtn.disabled = false;
-      startDemoBtn.textContent = "Start Tutorial";
-      addLog("error", "demo start failed: " + e.message);
-    }
-  }
-  startDemoBtn.addEventListener("click", () => beginDemo("tutorial"));
-  demoBtn.addEventListener("click", () => beginDemo("demo"));
-  resumeBtn.addEventListener("click", async () => {
-    try { await enterCapture(); } catch (e) { /* stay windowed */ }
+  const fsCard = document.querySelector("#fs-card");
+  const canFs = !!(document.documentElement.requestFullscreen ||
+                   document.documentElement.webkitRequestFullscreen);
+  if (canFs && !document.fullscreenElement) fsCard.hidden = false;
+  document.querySelector("#fs-card-go").addEventListener("click", () => {
+    fsCard.hidden = true; keysBtn.click();
+  });
+  document.querySelector("#fs-card-skip").addEventListener("click", () => {
+    fsCard.hidden = true;
+    container.querySelector("textarea")?.focus();
   });
   document.addEventListener("fullscreenchange", () => {
-    resumeBtn.style.display = (demoStarted && !document.fullscreenElement) ? "block" : "none";
+    if (document.fullscreenElement) fsCard.hidden = true;
   });
   (async () => {
     try {
@@ -1197,12 +1193,9 @@ if (demoName && /^[a-z0-9-]+$/.test(demoName)) {
       await saveWasifsToIDB(pendingWasifsBytes, true);
       addLog("info", `demo: ${demoName}-demo.wasifs ${pendingWasifsBytes.length} bytes -> IndexedDB`);
       refreshExportBtn();
-      startDemoBtn.disabled = false;
-      demoBtn.disabled = false;
-      startDemoBtn.textContent = isHyperbole ? "Start Tutorial"
-        : demoName === "base" ? "Start Emacs" : "Start " + demoName;
+      startSession();
     } catch (e) {
-      startDemoBtn.textContent = "Demo load failed: " + e.message;
+      addLogErr("Demo load failed: " + e.message);
     }
   })();
 }
@@ -1246,6 +1239,17 @@ if (pageParams.get("embed") === "1" && pageParams.get("options") === "parent" &&
 }
     </script>
   
+    <div id="fs-card" hidden>
+      <div>Before you begin, press the Fullscreen button to enable
+      Emacs to receive all keystrokes such as C-n, C-t and C-w which
+      the browser otherwise controls. To exit Fullscreen mode hold
+      ESC down for 3 seconds. Alternatively, you can exit fullscreen
+      and quit Emacs via the Quit button.</div>
+      <div class="row">
+        <button id="fs-card-go" class="btn" style="background:#00838f" type="button">⛶ Fullscreen</button>
+        <button id="fs-card-skip" class="btn" style="background:#37474f" type="button">Continue in window</button>
+      </div>
+    </div>
     <div id="demo-start" hidden>
       <div class="card">
         <h1>Hyperbole in your browser</h1>
