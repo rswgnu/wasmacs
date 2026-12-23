@@ -169,23 +169,44 @@ function openWasifsIDB() {
     r.onerror   = () => rej(r.error);
   });
 }
+// #208: one tab owns the saved home.  Installing a demo
+// image (or importing) claims ownership with this tab's
+// token; snapshot saves from a tab that no longer owns
+// it are dropped, so an old tab cannot overwrite a
+// newer demo image with its stale home.
+const wasifsSessionToken =
+  (crypto.randomUUID ? crypto.randomUUID()
+                     : String(Date.now()) + Math.random());
 async function loadWasifsFromIDB() {
   try {
     const db = await openWasifsIDB();
     return new Promise(res => {
       const tx = db.transaction(WASIFS_IDB_ST, "readonly");
       const req = tx.objectStore(WASIFS_IDB_ST).get(WASIFS_KEY);
-      req.onsuccess = () => { db.close(); res(req.result ?? null); };
+      req.onsuccess = () => {
+        db.close();
+        const r = req.result ?? null;
+        res(r && r.bytes ? r.bytes : r);
+      };
       req.onerror   = () => { db.close(); res(null); };
     });
   } catch(_) { return null; }
 }
-async function saveWasifsToIDB(bytes) {
+async function saveWasifsToIDB(bytes, claim = false) {
   try {
     const db = await openWasifsIDB();
     return new Promise(res => {
       const tx = db.transaction(WASIFS_IDB_ST, "readwrite");
-      tx.objectStore(WASIFS_IDB_ST).put(bytes, WASIFS_KEY);
+      const store = tx.objectStore(WASIFS_IDB_ST);
+      const req = store.get(WASIFS_KEY);
+      req.onsuccess = () => {
+        const cur = req.result;
+        if (claim || !cur || !cur.token ||
+            cur.token === wasifsSessionToken) {
+          store.put({ token: wasifsSessionToken, bytes },
+                    WASIFS_KEY);
+        }
+      };
       tx.oncomplete = () => { db.close(); res(); };
       tx.onerror    = () => { db.close(); res(); };
     });
@@ -942,7 +963,7 @@ wasifsInput.addEventListener("change", () => {
   const reader = new FileReader();
   reader.onload = async (e) => {
     pendingWasifsBytes = new Uint8Array(e.target.result);
-    await saveWasifsToIDB(pendingWasifsBytes);
+    await saveWasifsToIDB(pendingWasifsBytes, true);
     importStatus.textContent = `${file.name} (${(pendingWasifsBytes.length / 1024).toFixed(0)} KB) — will use at next Start`;
     refreshExportBtn();
     addLog("info", `import: ${file.name} ${pendingWasifsBytes.length} bytes -> IndexedDB`);
@@ -1017,11 +1038,11 @@ if (demoName && /^[a-z0-9-]+$/.test(demoName)) {
   });
   (async () => {
     try {
-      const v = pageParams.get("v") || "208ac";
+      const v = pageParams.get("v") || "208ad";
       const resp = await fetch(`demo/${demoName}-demo.wasifs?v=${encodeURIComponent(v)}`);
       if (!resp.ok) throw new Error("demo image fetch failed: " + resp.status);
       pendingWasifsBytes = new Uint8Array(await resp.arrayBuffer());
-      await saveWasifsToIDB(pendingWasifsBytes);
+      await saveWasifsToIDB(pendingWasifsBytes, true);
       addLog("info", `demo: ${demoName}-demo.wasifs ${pendingWasifsBytes.length} bytes -> IndexedDB`);
       refreshExportBtn();
       startDemoBtn.disabled = false;
