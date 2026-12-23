@@ -812,6 +812,15 @@ function refitTerminal() {
   requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
 }
 function showWebPane(url) {
+  // Sites sending X-Frame-Options: sameorigin render blank
+  // in the pane; open those in a new tab instead (#214).
+  try {
+    const host = new URL(url).hostname;
+    if (host === "gnu.org" || host.endsWith(".gnu.org")) {
+      window.open(url, "_blank", "noopener");
+      return;
+    }
+  } catch (e) {}
   webPaneUrl.textContent = url;
   webPaneOpen.href = url;
   // YouTube watch pages refuse framing; the embed player
