@@ -710,6 +710,8 @@ document.querySelectorAll("[data-send]").forEach((b) => {
   });
 });
 document.querySelector("#quit-btn").addEventListener("click", () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  document.querySelector("#fs-card").hidden = true;
   sendInputToEmacs([24, 3]); // C-x C-c
   container.querySelector("textarea")?.focus();
 });
