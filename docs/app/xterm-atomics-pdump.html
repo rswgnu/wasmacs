@@ -171,7 +171,7 @@
     </div>
 
     <script type="module">
-import { createXtermEmacsTerminal, xtermDataToBytes } from "./src/xterm-emacs-terminal.js?v=208bp";
+import { createXtermEmacsTerminal, xtermDataToBytes } from "./src/xterm-emacs-terminal.js?v=208bq";
 
 // ── DOM refs ────────────────────────────────────────────────────
 const statusEl  = document.querySelector("#status");
@@ -1205,7 +1205,7 @@ if (demoName && /^[a-z0-9-]+$/.test(demoName)) {
   });
   (async () => {
     try {
-      const v = pageParams.get("v") || "208bp";
+      const v = pageParams.get("v") || "208bq";
       const resp = await fetch(`demo/${demoName}-demo.wasifs?v=${encodeURIComponent(v)}`, { cache: "no-cache" });
       if (!resp.ok) throw new Error("demo image fetch failed: " + resp.status);
       pendingWasifsBytes = new Uint8Array(await resp.arrayBuffer());
