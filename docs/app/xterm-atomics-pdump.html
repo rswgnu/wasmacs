@@ -608,7 +608,16 @@ function refitTerminal() {
 function showWebPane(url) {
   webPaneUrl.textContent = url;
   webPaneOpen.href = url;
-  webPaneFrame.src = url;
+  // YouTube watch pages refuse framing; the embed player
+  // does not, and plays in the pane (#208).
+  const yt = /(?:youtube\.com\/watch\?[^#]*\bv=|youtu\.be\/)([\w-]{6,})/.exec(url);
+  if (yt) {
+    const t = /[?&](?:t|start)=(\d+)/.exec(url);
+    webPaneFrame.src = "https://www.youtube.com/embed/" + yt[1] +
+      "?autoplay=1" + (t ? "&start=" + t[1] : "");
+  } else {
+    webPaneFrame.src = url;
+  }
   webPane.classList.add("visible");
   refitTerminal();
 }
@@ -1005,7 +1014,7 @@ if (demoName && /^[a-z0-9-]+$/.test(demoName)) {
   });
   (async () => {
     try {
-      const v = pageParams.get("v") || "20261212a";
+      const v = pageParams.get("v") || "208ab";
       const resp = await fetch(`demo/${demoName}-demo.wasifs?v=${encodeURIComponent(v)}`);
       if (!resp.ok) throw new Error("demo image fetch failed: " + resp.status);
       pendingWasifsBytes = new Uint8Array(await resp.arrayBuffer());
