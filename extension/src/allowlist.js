@@ -11,6 +11,8 @@ export const DEFAULT_CALLER_ORIGINS = Object.freeze([
   "http://localhost:*",
   "http://127.0.0.1:*",
   "https://modeverv.github.io",
+  "https://webemacs.pages.dev",
+  "https://rswgnu.github.io",
 ]);
 
 export const DEFAULT_OPTIONS = Object.freeze({
@@ -182,6 +184,9 @@ function parseUrlPattern(pattern) {
 function matchHost(hostname, patternHost) {
   const host = hostname.toLowerCase();
   const pattern = patternHost.toLowerCase();
+  if (pattern === "*") {
+    return true;
+  }
   if (pattern.startsWith("*.")) {
     const suffix = pattern.slice(1);
     return host.endsWith(suffix) && host.length > suffix.length;
