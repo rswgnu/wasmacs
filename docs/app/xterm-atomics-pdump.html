@@ -118,7 +118,7 @@
     </div>
 
     <script type="module">
-import { createXtermEmacsTerminal, xtermDataToBytes } from "./src/xterm-emacs-terminal.js?v=208aq";
+import { createXtermEmacsTerminal, xtermDataToBytes } from "./src/xterm-emacs-terminal.js?v=208ar";
 
 // ── DOM refs ────────────────────────────────────────────────────
 const statusEl  = document.querySelector("#status");
@@ -988,6 +988,15 @@ const demoName = pageParams.get("demo") ||
 if (demoName && /^[a-z0-9-]+$/.test(demoName)) {
   const isHyperbole = demoName === "hyperbole";
   const initForm = '(load "~/.emacs.d/init.el")';
+  // Another app on the invocation line (any user
+  // extra-eval, or a non-base demo) suppresses the
+  // base image's FAST-DEMO startup screen (#208).
+  const userEvals = debugBootOptions.extraEvals.filter(
+    (f) => f !== initForm);
+  if (demoName !== "base" || userEvals.length > 0) {
+    debugBootOptions.extraEvals.unshift(
+      "(setq live-test-app-loaded t)");
+  }
   if (!debugBootOptions.extraEvals.includes(initForm)) {
     debugBootOptions.extraEvals.push(initForm);
   }
@@ -1057,7 +1066,7 @@ if (demoName && /^[a-z0-9-]+$/.test(demoName)) {
   });
   (async () => {
     try {
-      const v = pageParams.get("v") || "208aq";
+      const v = pageParams.get("v") || "208ar";
       const resp = await fetch(`demo/${demoName}-demo.wasifs?v=${encodeURIComponent(v)}`, { cache: "no-cache" });
       if (!resp.ok) throw new Error("demo image fetch failed: " + resp.status);
       pendingWasifsBytes = new Uint8Array(await resp.arrayBuffer());
