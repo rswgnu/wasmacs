@@ -32,6 +32,18 @@
       }
       .btn:disabled { opacity: 0.4; cursor: default; }
       .btn-start { background: #1976d2; }
+      /* #208 header bar v2 */
+      .btn-cmd { background: #243447; border: 1px solid #3d5a80;
+        font-family: ui-monospace, Menlo, monospace; padding: 8px 10px; }
+      .btn-mod { background: #33261a; border: 1px solid #7a5a33;
+        font-weight: 700; padding: 8px 12px; }
+      .btn-mod.locked, #keys-btn.active { background: #00d3d0;
+        color: #000; border-color: #00d3d0; }
+      .header .sep { width: 1px; align-self: stretch; background: #4a4f5a; }
+      @media (max-width: 700px) {
+        .btn { min-height: 44px; }
+        .btn-arrow { font-size: 22px; font-weight: 800; line-height: 1; }
+      }
       .btn-clear  { background: #5d4037; }
       .btn-export { background: #2e7d32; }
       #sab-status { font-size: 10px; color: #555; }
@@ -88,14 +100,27 @@
         <span id="status">idle</span>
         <span id="sab-status"></span>
         <span id="pdmp-status"></span>
-        <button id="start-btn" class="btn btn-start" type="button">Start</button>
-        <button id="clear-btn" class="btn btn-clear" type="button">Clear pdmp cache</button>
-        <button id="import-btn" class="btn" style="background:#6a1b9a" type="button">Import .wasifs</button>
-        <input id="wasifs-input" type="file" accept=".wasifs" style="display:none">
-        <span id="import-status" style="font-size:10px;color:#ce93d8"></span>
-        <button id="export-btn" class="btn btn-export" type="button">Export .wasifs</button>
+        <button id="start-btn" class="btn btn-start" type="button">▶ Start</button>
+        <button id="quit-btn" class="btn" style="background:#37474f" type="button">Quit</button>
+        <button id="keys-btn" class="btn" style="background:#455a64" type="button">⛶ Fullscreen</button>
         <button id="log-btn" class="btn" style="background:#37474f" type="button">Log ▾</button>
-        <button id="keys-btn" class="btn" style="background:#455a64" type="button">Fullscreen + capture keys</button>
+        <span class="sep"></span>
+        <button class="btn btn-cmd" data-send="27,120" type="button">M-x</button>
+        <button class="btn btn-cmd" data-send="7" type="button">C-g</button>
+        <button class="btn btn-cmd" data-send="8,104" type="button">C-h h</button>
+        <button class="btn btn-cmd" data-send="27,13" type="button">Action</button>
+        <button class="btn btn-cmd" data-send="21,27,13" type="button">Assist</button>
+        <button class="btn btn-cmd" data-send="9" type="button">TAB</button>
+        <button class="btn btn-cmd" data-send="27" type="button">ESC</button>
+        <button class="btn btn-cmd btn-arrow" data-send="27,91,68" type="button" aria-label="Left arrow">←</button>
+        <button class="btn btn-cmd btn-arrow" data-send="27,91,65" type="button" aria-label="Up arrow">↑</button>
+        <button class="btn btn-cmd btn-arrow" data-send="27,91,66" type="button" aria-label="Down arrow">↓</button>
+        <button class="btn btn-cmd btn-arrow" data-send="27,91,67" type="button" aria-label="Right arrow">→</button>
+        <span class="sep"></span>
+        <button class="btn btn-mod" data-mod="C" type="button" aria-pressed="false">Ctrl</button>
+        <button class="btn btn-mod" data-mod="M" type="button" aria-pressed="false">Meta</button>
+        <button class="btn btn-mod" data-mod="s" type="button" aria-pressed="false">Super</button>
+        <button class="btn btn-mod" data-mod="H" type="button" aria-pressed="false">Hyper</button>
         <span id="bin-info">—</span>
         <a id="licences" href="../licenses/NOTICE.txt" target="_blank" rel="noopener">licences and source</a>
       </div>
@@ -125,11 +150,6 @@ const statusEl  = document.querySelector("#status");
 const sabEl     = document.querySelector("#sab-status");
 const pdmpEl    = document.querySelector("#pdmp-status");
 const startBtn  = document.querySelector("#start-btn");
-const clearBtn  = document.querySelector("#clear-btn");
-const exportBtn    = document.querySelector("#export-btn");
-const importBtn    = document.querySelector("#import-btn");
-const wasifsInput  = document.querySelector("#wasifs-input");
-const importStatus = document.querySelector("#import-status");
 const container = document.querySelector("#xterm-container");
 const debugPanel = document.querySelector("#debug-panel");
 const binInfo   = document.querySelector("#bin-info");
@@ -137,18 +157,31 @@ const keysBtn   = document.querySelector("#keys-btn");
 
 // Capture browser-reserved chords (C-n, C-t, C-w, ...) for Emacs:
 // Keyboard Lock API delivers them to the page while fullscreen.
+// #208: the button toggles; highlighted while fullscreen.
+function syncFullscreenBtn() {
+  const fs = !!document.fullscreenElement;
+  keysBtn.classList.toggle("active", fs);
+  keysBtn.textContent = fs ? "⛶ Exit Fullscreen" : "⛶ Fullscreen";
+}
+document.addEventListener("fullscreenchange", syncFullscreenBtn);
 keysBtn.addEventListener("click", async () => {
   try {
-    await document.documentElement.requestFullscreen();
-    if (navigator.keyboard?.lock) {
-      await navigator.keyboard.lock();
-      statusEl.textContent = "fullscreen: keys captured for Emacs (hold Esc to exit)";
+    if (document.fullscreenElement) {
+      await document.exitFullscreen();
+      statusEl.textContent = "exited fullscreen";
     } else {
-      statusEl.textContent = "fullscreen (keyboard lock unsupported in this browser)";
+      await document.documentElement.requestFullscreen();
+      if (navigator.keyboard?.lock) {
+        await navigator.keyboard.lock();
+        statusEl.textContent = "fullscreen: keys captured for Emacs (hold Esc to exit)";
+      } else {
+        statusEl.textContent = "fullscreen (keyboard lock unsupported in this browser)";
+      }
     }
   } catch (e) {
     statusEl.textContent = "fullscreen/keyboard lock failed: " + e.message + " (try pressing F11 first, then this button)";
   }
+  syncFullscreenBtn();
   container.querySelector("textarea")?.focus();
 });
 
@@ -220,11 +253,7 @@ let pendingWasifsBytes = null;
 // latest wasifs snapshot received from worker (updated before each Atomics.wait)
 let latestWasifsBytes = null;
 
-function refreshExportBtn() { /* export always enabled */ }
-
-function toggleLog() {
-  debugPanel.classList.toggle("visible");
-}
+function refreshExportBtn() {}
 function addLog(cls, text) {
   const d = document.createElement("div");
   d.className = cls;
@@ -571,6 +600,72 @@ function flushInputToEmacs() {
   if (pendingInputBytes.length > 0) scheduleInputFlush();
 }
 
+
+// #208 header bar: command buttons send chords; modifier buttons
+// lock on a single press (highlighted) so several can combine,
+// then release once the next key completes the command.
+const lockedMods = new Set();
+function syncModBtns() {
+  document.querySelectorAll(".btn-mod").forEach((b) => {
+    const on = lockedMods.has(b.dataset.mod);
+    b.classList.toggle("locked", on);
+    b.setAttribute("aria-pressed", String(on));
+  });
+}
+document.querySelectorAll(".btn-mod").forEach((b) => {
+  b.addEventListener("click", () => {
+    const m = b.dataset.mod;
+    if (lockedMods.has(m)) lockedMods.delete(m); else lockedMods.add(m);
+    syncModBtns();
+    container.querySelector("textarea")?.focus();
+  });
+});
+document.querySelectorAll("[data-send]").forEach((b) => {
+  b.addEventListener("click", () => {
+    sendInputToEmacs(b.dataset.send.split(",").map(Number));
+    container.querySelector("textarea")?.focus();
+  });
+});
+document.querySelector("#quit-btn").addEventListener("click", () => {
+  sendInputToEmacs([24, 3]); // C-x C-c
+  container.querySelector("textarea")?.focus();
+});
+// Apply locked modifiers to the next terminal input, then release.
+// Plain C-/M- use tty bytes; s-/H- (and combos) use CSI 27;mod;code~
+// decoded by input-decode-map entries in the demo init.
+function applyLockedMods(data) {
+  if (!lockedMods.size) return xtermDataToBytes(data);
+  const mods = new Set(lockedMods);
+  lockedMods.clear(); syncModBtns();
+  const bytes = xtermDataToBytes(data);
+  const arrow = /^\x1b\[([ABCD])$/.exec(data);
+  if (arrow) {
+    let mod = 1;
+    if (mods.has("M")) mod += 2;
+    if (mods.has("C")) mod += 4;
+    if (mods.has("s")) mod += 8;
+    if (mods.has("H")) mod += 16;
+    return xtermDataToBytes(`\x1b[1;${mod}${arrow[1]}`);
+  }
+  if (data.length === 1) {
+    const code = data.codePointAt(0);
+    if (!mods.has("s") && !mods.has("H")) {
+      let out = [];
+      if (mods.has("M")) out.push(27);
+      if (mods.has("C") && code >= 64 && code <= 127) out.push(code & 31);
+      else out.push(...bytes);
+      return out;
+    }
+    let mod = 1;
+    if (mods.has("M")) mod += 2;
+    if (mods.has("C")) mod += 4;
+    if (mods.has("s")) mod += 8;
+    if (mods.has("H")) mod += 16;
+    return xtermDataToBytes(`\x1b[27;${mod};${code}~`);
+  }
+  return bytes;
+}
+
 function sendInputToEmacs(bytes) {
   if (!bytes.length) return;
   pendingInputBytes.push(...bytes);
@@ -674,7 +769,7 @@ function initTerminal() {
       }
     },
   });
-  terminal.onData((data) => sendInputToEmacs(xtermDataToBytes(data)));
+  terminal.onData((data) => sendInputToEmacs(applyLockedMods(data)));
   lastTerminalSize = terminal.getDimensions();
 }
 
@@ -871,7 +966,6 @@ function startSystem(pdmpBytes) {
     setStatus(`worker error: ${e.message}`, "error");
     emacsWorker = null;
     startBtn.disabled = false;
-    exportBtn.disabled = true;
     inputSAB = null;
     terminalSizeSAB = null;
     emacsInteractive = false;
@@ -939,40 +1033,9 @@ async function startSession() {
 startBtn.addEventListener("click", startSession);
 document.querySelector("#log-btn").addEventListener("click", toggleLog);
 
-clearBtn.addEventListener("click", async () => {
-  await clearPdmpCache();
-  pdmpEl.textContent = "cache cleared";
-  setStatus("pdmp cache cleared — click Start to regenerate");
-});
 
-exportBtn.addEventListener("click", async () => {
-  let bytes = latestWasifsBytes ?? pendingWasifsBytes ?? await loadWasifsFromIDB();
-  if (!bytes) { setStatus("no wasifs data — run Emacs first", "error"); return; }
-  if (!(bytes instanceof Uint8Array)) bytes = new Uint8Array(bytes);
-  const blob = new Blob([bytes], { type: "application/octet-stream" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url; a.download = "user-filesystem.wasifs"; a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-  setStatus("exported ✓", "interactive");
-});
 
-importBtn.addEventListener("click", () => wasifsInput.click());
 
-wasifsInput.addEventListener("change", () => {
-  const file = wasifsInput.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = async (e) => {
-    pendingWasifsBytes = new Uint8Array(e.target.result);
-    await saveWasifsToIDB(pendingWasifsBytes, true);
-    importStatus.textContent = `${file.name} (${(pendingWasifsBytes.length / 1024).toFixed(0)} KB) — will use at next Start`;
-    refreshExportBtn();
-    addLog("info", `import: ${file.name} ${pendingWasifsBytes.length} bytes -> IndexedDB`);
-  };
-  reader.readAsArrayBuffer(file);
-  wasifsInput.value = "";
-});
 
 // ?demo=hyperbole: zero-download Hyperbole demo.  Prefetch the demo
 // filesystem image from this same origin, then start from a single
