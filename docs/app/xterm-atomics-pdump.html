@@ -884,7 +884,12 @@ wasifsInput.addEventListener("change", () => {
 // Start button: that click is the user gesture fullscreen requires,
 // and fullscreen + Keyboard Lock is what lets Chromium-reserved
 // chords (C-n, C-t, C-w) reach Emacs.
-const demoName = pageParams.get("demo");
+// No ?demo= (and no embed/autostart/init): the base
+// Emacs + Hyperbole image (#208), same palette, mouse
+// keys, and Hyperbole as the project demos.
+const demoName = pageParams.get("demo") ||
+  (!pageParams.has("embed") && !pageParams.has("autostart") &&
+   !pageParams.has("init") ? "base" : null);
 if (demoName && /^[a-z0-9-]+$/.test(demoName)) {
   const isHyperbole = demoName === "hyperbole";
   const initForm = '(load "~/.emacs.d/init.el")';
@@ -949,13 +954,19 @@ if (demoName && /^[a-z0-9-]+$/.test(demoName)) {
       refreshExportBtn();
       startDemoBtn.disabled = false;
       demoBtn.disabled = false;
-      startDemoBtn.textContent = isHyperbole ? "Start Tutorial" : "Start " + demoName;
+      startDemoBtn.textContent = isHyperbole ? "Start Tutorial"
+        : demoName === "base" ? "Start Emacs" : "Start " + demoName;
       if (!isHyperbole) {
         demoBtn.style.display = "none";
         const h = overlay.querySelector("h1");
-        if (h) h.textContent = demoName + " live test";
         const para = overlay.querySelector("p");
-        if (para) para.textContent = "GNU Emacs with Hyperbole and the current " + demoName + " code, running entirely in this tab. Starts fullscreen so Emacs keys reach Emacs instead of the browser. Hold Esc to leave fullscreen.";
+        if (demoName === "base") {
+          if (h) h.textContent = "Emacs + Hyperbole in your browser";
+          if (para) para.textContent = "GNU Emacs with Hyperbole, running entirely in this tab. Mouse-2 is the Action Key, Mouse-3 the Assist Key. Starts fullscreen so Emacs keys reach Emacs instead of the browser. Hold Esc to leave fullscreen.";
+        } else {
+          if (h) h.textContent = demoName + " live test";
+          if (para) para.textContent = "GNU Emacs with Hyperbole and the current " + demoName + " code, running entirely in this tab. Starts fullscreen so Emacs keys reach Emacs instead of the browser. Hold Esc to leave fullscreen.";
+        }
       }
     } catch (e) {
       startDemoBtn.textContent = "Demo load failed: " + e.message;
