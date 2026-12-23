@@ -976,8 +976,15 @@ function startSystem(pdmpBytes) {
     if (msg.type === "session-ended") {
       cancelNetworkRequests();
       const err = msg.error ? ` — ${msg.error.slice(0, 80)}` : "";
-      addLogErr(`session-ended status=${msg.status ?? "?"} ${msg.error ?? ""}`);
-      setStatus(`ended (${msg.status ?? "?"}${err})`, "error");
+      // Clean Quit (C-x C-c): log stays hidden (#208).
+      // Only a real error auto-shows it.
+      if (msg.error || (msg.status && msg.status !== 0)) {
+        addLogErr(`session-ended status=${msg.status ?? "?"} ${msg.error ?? ""}`);
+        setStatus(`ended (${msg.status ?? "?"}${err})`, "error");
+      } else {
+        addLog("info", "session ended (quit)");
+        setStatus("ended — Start to restart");
+      }
       emacsWorker = null;
       startBtn.disabled = false;
       inputSAB = null;
@@ -1022,6 +1029,7 @@ async function startSession() {
   if (emacsWorker) return;
 
   startBtn.disabled = true;
+  debugPanel.classList.remove("visible");
 
   if (initProgram !== "emacs") {
     pdmpEl.textContent = `init: ${initProgram}`;
