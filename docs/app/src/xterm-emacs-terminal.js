@@ -117,6 +117,16 @@ export function createXtermEmacsTerminal(container, options = {}) {
   if (fitAddon) term.loadAddon(fitAddon);
 
   term.open(container);
+  // Keep mouse-2/mouse-3 for Emacs (#208): suppress the
+  // browser context menu (right click) and middle-click
+  // autoscroll/paste defaults.  preventDefault does not
+  // stop propagation, so xterm.js still reports the
+  // buttons to Emacs as mouse events.
+  container.addEventListener("contextmenu",
+                             (event) => event.preventDefault());
+  container.addEventListener("mousedown", (event) => {
+    if (event.button === 1) event.preventDefault();
+  });
   // Auto-focus so keyboard input works immediately after terminal is shown.
   term.focus();
 
