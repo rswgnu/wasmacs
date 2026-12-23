@@ -1129,6 +1129,9 @@ async function startSession() {
 }
 
 startBtn.addEventListener("click", startSession);
+function toggleLog() {
+  debugPanel.classList.toggle("visible");
+}
 document.querySelector("#log-btn").addEventListener("click", toggleLog);
 
 
