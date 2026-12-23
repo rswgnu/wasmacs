@@ -1092,6 +1092,8 @@ async function startSession() {
   startBtn.disabled = true;
   setHeaderEnabled(true);
   debugPanel.classList.remove("visible");
+      if (fullscreenSupported && !document.fullscreenElement)
+        document.querySelector("#fs-card").hidden = false;
 
   if (initProgram !== "emacs") {
     pdmpEl.textContent = `init: ${initProgram}`;
