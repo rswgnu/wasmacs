@@ -36,10 +36,13 @@
       .btn-cmd { background: #243447; border: 1px solid #3d5a80;
         font-family: ui-monospace, Menlo, monospace; padding: 8px 10px; }
       .btn-mod { background: #33261a; border: 1px solid #7a5a33;
-        font-weight: 700; padding: 8px 12px; }
+        font-weight: 700; padding: 4px 12px; display: inline-flex;
+        flex-direction: column; align-items: center; line-height: 1.1; }
+      .btn-mod .lock-icon { height: 13px; visibility: hidden; }
+      .btn-mod.locked .lock-icon { visibility: visible; }
       .header .btn:disabled { opacity: 0.35; cursor: default; }
-      .btn-mod.locked { background: #00d3d0;
-        color: #000; border-color: #00d3d0; }
+      .btn-mod.armed, .btn-mod.locked { background: #00838f;
+        color: #fff; border-color: #00838f; }
       #keys-btn.active { background: #00838f !important; color: #fff;
         font-weight: 700; }
       /* Tutorial/Demo segmented switch (#208 design A) */
@@ -146,10 +149,10 @@
         <button class="btn btn-cmd btn-arrow" data-send="27,91,66" type="button" aria-label="Down arrow">↓</button>
         <button class="btn btn-cmd btn-arrow" data-send="27,91,67" type="button" aria-label="Right arrow">→</button>
         <span class="sep"></span>
-        <button class="btn btn-mod" data-mod="C" type="button" aria-pressed="false">Ctrl</button>
-        <button class="btn btn-mod" data-mod="M" type="button" aria-pressed="false">Meta</button>
-        <button class="btn btn-mod" data-mod="s" type="button" aria-pressed="false">Super</button>
-        <button class="btn btn-mod" data-mod="H" type="button" aria-pressed="false">Hyper</button>
+        <button class="btn btn-mod" data-mod="C" type="button" aria-pressed="false">Ctrl<span class="lock-icon"><svg width="12" height="12" viewBox="0 0 24 24" aria-label="locked"><path fill="#fff" stroke="#000" stroke-width="1.5" d="M12 2a5 5 0 0 0-5 5v3H5v12h14V10h-2V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 1 1 6 0v3H9z"/></svg></span></button>
+        <button class="btn btn-mod" data-mod="M" type="button" aria-pressed="false">Meta<span class="lock-icon"><svg width="12" height="12" viewBox="0 0 24 24" aria-label="locked"><path fill="#fff" stroke="#000" stroke-width="1.5" d="M12 2a5 5 0 0 0-5 5v3H5v12h14V10h-2V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 1 1 6 0v3H9z"/></svg></span></button>
+        <button class="btn btn-mod" data-mod="s" type="button" aria-pressed="false">Super<span class="lock-icon"><svg width="12" height="12" viewBox="0 0 24 24" aria-label="locked"><path fill="#fff" stroke="#000" stroke-width="1.5" d="M12 2a5 5 0 0 0-5 5v3H5v12h14V10h-2V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 1 1 6 0v3H9z"/></svg></span></button>
+        <button class="btn btn-mod" data-mod="H" type="button" aria-pressed="false">Hyper<span class="lock-icon"><svg width="12" height="12" viewBox="0 0 24 24" aria-label="locked"><path fill="#fff" stroke="#000" stroke-width="1.5" d="M12 2a5 5 0 0 0-5 5v3H5v12h14V10h-2V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 1 1 6 0v3H9z"/></svg></span></button>
         <span id="bin-info">—</span>
         <a id="licences" href="../licenses/NOTICE.txt" target="_blank" rel="noopener">licences and source</a>
       </div>
@@ -228,7 +231,7 @@ function setHeaderEnabled(running) {
     if (b !== startBtn && b !== keysBtn && b.id !== "log-btn")
       b.disabled = !running;
   });
-  if (!running) { lockedMods.clear(); syncModBtns(); }
+  if (!running) { armedMods.clear(); lockedMods.clear(); syncModBtns(); }
 }
 /* initial state set after lockedMods */
 document.addEventListener("webkitfullscreenchange", syncFullscreenBtn);
@@ -683,22 +686,37 @@ function flushInputToEmacs() {
 }
 
 
-// #208 header bar: command buttons send chords; modifier buttons
-// lock on a single press (highlighted) so several can combine,
-// then release once the next key completes the command.
+// #208 header bar: command buttons send chords; modifier
+// single tap arms for next key, double tap locks across
+// commands until tapped again (lock icon beneath text).
+const armedMods = new Set();
 const lockedMods = new Set();
+const modTapAt = {};
 setHeaderEnabled(false);
 function syncModBtns() {
   document.querySelectorAll(".btn-mod").forEach((b) => {
-    const on = lockedMods.has(b.dataset.mod);
-    b.classList.toggle("locked", on);
-    b.setAttribute("aria-pressed", String(on));
+    const m = b.dataset.mod;
+    b.classList.toggle("armed", armedMods.has(m));
+    b.classList.toggle("locked", lockedMods.has(m));
+    b.setAttribute("aria-pressed",
+      String(armedMods.has(m) || lockedMods.has(m)));
   });
 }
 document.querySelectorAll(".btn-mod").forEach((b) => {
   b.addEventListener("click", () => {
     const m = b.dataset.mod;
-    if (lockedMods.has(m)) lockedMods.delete(m); else lockedMods.add(m);
+    const now = Date.now();
+    if (lockedMods.has(m)) {
+      lockedMods.delete(m);
+    } else if (armedMods.has(m) && now - (modTapAt[m] || 0) < 400) {
+      armedMods.delete(m);
+      lockedMods.add(m);
+    } else if (armedMods.has(m)) {
+      armedMods.delete(m);
+    } else {
+      armedMods.add(m);
+    }
+    modTapAt[m] = now;
     syncModBtns();
     container.querySelector("textarea")?.focus();
   });
@@ -719,9 +737,10 @@ document.querySelector("#quit-btn").addEventListener("click", () => {
 // Plain C-/M- use tty bytes; s-/H- (and combos) use CSI 27;mod;code~
 // decoded by input-decode-map entries in the demo init.
 function applyLockedMods(data) {
-  if (!lockedMods.size) return xtermDataToBytes(data);
-  const mods = new Set(lockedMods);
-  lockedMods.clear(); syncModBtns();
+  if (!armedMods.size && !lockedMods.size)
+    return xtermDataToBytes(data);
+  const mods = new Set([...armedMods, ...lockedMods]);
+  armedMods.clear(); syncModBtns();
   const bytes = xtermDataToBytes(data);
   const arrow = /^\x1b\[([ABCD])$/.exec(data);
   if (arrow) {
